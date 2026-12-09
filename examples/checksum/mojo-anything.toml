@@ -1,0 +1,23 @@
+[migration]
+id = "adler32"
+source_language = "python"
+target_language = "mojo"
+
+[source]
+file = "checksum.py"
+symbol = "adler32"
+
+[target]
+file = "checksum.mojo"
+symbol = "adler32"
+
+[signature]
+args = ["bytes"]
+returns = "u32"
+
+[verification]
+require_zero_mismatches = true
+build_modes = ["safe", "fast"]
+ffi = ["c", "python"]
+cases = 500
+seed = 0

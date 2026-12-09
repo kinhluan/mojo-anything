@@ -1,0 +1,29 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    # Mojo 1.2.0 ships for macOS arm64 and manylinux_2_34 x86_64/aarch64.
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-14]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - name: Install Python deps and the pinned Mojo
+        run: uv sync --locked
+      - name: Harness tests
+        run: uv run pytest -q
+      - name: Examples end to end
+        run: |
+          uv run mojo-anything go examples/checksum
+          uv run mojo-anything go examples/erlang

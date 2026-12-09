@@ -1,0 +1,23 @@
+[migration]
+id = "erlang_c"
+source_language = "python"
+target_language = "mojo"
+
+[source]
+file = "erlang.py"
+symbol = "erlang_c"
+
+[target]
+file = "erlang.mojo"
+symbol = "erlang_c"
+
+[signature]
+args = ["f64", "f64", "u8"]
+returns = "f64"
+
+[verification]
+require_zero_mismatches = true
+build_modes = ["safe", "fast"]
+ffi = ["c", "python"]
+cases = 500
+seed = 0
