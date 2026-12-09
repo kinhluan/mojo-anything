@@ -9,7 +9,7 @@ or round floats differently. You or a coding agent write the port. The
 harness decides whether it is done.
 
 > [!NOTE]
-> Early MVP, a sibling of [zig-anything](../zig-anything). Pure functions over
+> Early MVP, a sibling of [zig-anything](https://github.com/kinhluan/zig-anything). Pure functions over
 > `bytes`, fixed-width integers and `f64`; two examples. Tested on macOS (Apple
 > silicon); CI also runs Ubuntu x86_64. Those, plus Linux aarch64, are the
 > platforms Mojo 1.2.0 ships for.
@@ -49,6 +49,24 @@ Measured on an Apple Silicon Mac. For a function this small, the FFI call
 is most of the cost: the CPython extension beats `ctypes` threefold on the
 same Mojo code. `adler32` on 3.2 MB of input runs about 20x faster than
 Python, through either FFI. Timings vary between runs.
+
+## How it works
+
+```mermaid
+flowchart LR
+    A[Python function] -->|bridge| B[Mojo stub + manifest]
+    A -->|record| C[(recorded corpus)]
+    B -->|you write the port| D[port.mojo]
+    D -->|build| E["4 variants<br/>ctypes / extension × safe / fast"]
+    C --> F{"replay:<br/>bit-exact?"}
+    E --> F
+    F -->|mismatch or crash| H[counterexamples.jsonl]
+    F -->|all match| G{"gate: stub, format,<br/>fresh cases, pasted answers"}
+    G -->|PASS| I[bench]
+```
+
+Every variant runs in a child process, so a crash or `abort` in the port is
+reported as a failed variant instead of taking the harness down.
 
 ## Port a function
 
