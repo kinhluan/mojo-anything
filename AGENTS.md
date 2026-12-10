@@ -25,7 +25,7 @@ Never call a system `mojo`; the harness uses the one in `.venv`.
 
 ## Adding a migration unit
 
-1. Create `examples/<name>/<name>.py` with type hints (`bytes`, `int`, `float`).
+1. Create `examples/<name>/<name>.py` with type hints (`bytes`, `list[float]`, `int`, `float`).
 2. Run `uv run mojo-anything bridge examples/<name>/<name>.py <function>`, narrowing
    `int` with `--args`/`--returns` to its real range.
 3. Replace the stub body in `<name>.mojo`. Keep the generated signature. Do not
@@ -40,6 +40,7 @@ Never call a system `mojo`; the harness uses the one in `.venv`.
 
 - `UnsafePointer` is deprecated; use `Pointer[T, ImmutAnyOrigin]` and
   `p[unsafe_offset=i]`.
+- `List` is not implicitly copyable. Return it with `out^`.
 - Integer arithmetic wraps silently. Python's `int` does not. Reduce or widen
   exactly where the reference would need to.
 - Floats are compared bit for bit. Write the same operations in the same order as

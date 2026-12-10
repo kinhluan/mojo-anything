@@ -65,11 +65,21 @@ def _significant(x: float) -> int:
     return len(repr(abs(x)).split("e")[0].replace(".", "").strip("0"))
 
 
+def _recorded_numbers(m: Manifest, cases: list[dict[str, Any]]) -> tuple[list[Any], str]:
+    """Scalar results, or every element of a list result, tagged float or int."""
+    decoded = [recorder.decode(c["result"]) for c in cases if "result" in c]
+    if m.returns == "list[f64]":
+        return [x for row in decoded for x in row], "float"
+    if m.returns == "f64":
+        return decoded, "float"
+    return decoded, "int"
+
+
 def pasted_answers(m: Manifest, cases: list[dict[str, Any]]) -> list[Any]:
     """Recorded results that appear as literals in the port but not in the reference."""
     port, ref = m.target_file.read_text(), m.source_file.read_text()
-    results = [recorder.decode(c["result"]) for c in cases if "result" in c]
-    if m.returns == "f64":
+    results, kind = _recorded_numbers(m, cases)
+    if kind == "float":
         wanted = {r for r in results if r == r and _significant(r) >= PASTE_MIN_DIGITS}
         return sorted(wanted & (_float_literals(port) - _float_literals(ref)))
     wanted_ints = {r for r in results if abs(r) > PASTE_MIN}

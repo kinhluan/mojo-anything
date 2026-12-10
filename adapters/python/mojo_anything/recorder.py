@@ -55,8 +55,26 @@ def load_reference(m: Manifest) -> Callable[..., Any]:
     return getattr(module, m.source_symbol)
 
 
+# Inputs a random draw rarely builds on its own. [0.1, 0.2] is also the
+# witness for the pasted-answer fixture: its second completion time is the
+# literal 0.30000000000000004, which the reference never writes down.
+LIST_F64_EDGES = [
+    [],
+    [0.0],
+    [-0.0],
+    [0.1, 0.2],
+    [1.0, -1.0],
+    [math.inf, -math.inf, math.nan],
+    [5e-324],
+    [1.7976931348623157e308],
+    [0.5] * 32,
+]
+
+
 def edge_values(arg_type: str) -> list[Any]:
     """Hand-picked inputs that random sampling is unlikely to hit."""
+    if arg_type == "list[f64]":
+        return [list(v) for v in LIST_F64_EDGES]
     if arg_type == "bytes":
         return [
             b"",
@@ -74,6 +92,10 @@ def edge_values(arg_type: str) -> list[Any]:
 
 
 def random_value(arg_type: str, rng: random.Random) -> Any:
+    if arg_type == "list[f64]":
+        # Mostly short, the shape of a machine's job list; sometimes longer.
+        n = rng.choice([0, 1, rng.randint(0, 8), rng.randint(0, 64)])
+        return [random_value("f64", rng) for _ in range(n)]
     if arg_type == "bytes":
         n = rng.choice([rng.randint(0, 64), rng.randint(0, 4096), rng.randint(0, 40_000)])
         return rng.randbytes(n)
@@ -113,12 +135,18 @@ def encode(value: Any) -> Any:
         return {"hex": value.hex()}
     if isinstance(value, float):
         return {"f64": value.hex()}
+    if isinstance(value, list):
+        return {"list_f64": [float(item).hex() for item in value]}
     return value
 
 
 def decode(value: Any) -> Any:
     if isinstance(value, dict):
-        return bytes.fromhex(value["hex"]) if "hex" in value else float.fromhex(value["f64"])
+        if "hex" in value:
+            return bytes.fromhex(value["hex"])
+        if "list_f64" in value:
+            return [float.fromhex(item) for item in value["list_f64"]]
+        return float.fromhex(value["f64"])
     return value
 
 
@@ -126,6 +154,8 @@ def normalize_result(value: Any, returns: str) -> Any:
     """What a correct port must return, in the port's type, encoded."""
     if returns == "f64":
         return encode(float(value))
+    if returns == "list[f64]":
+        return encode([float(item) for item in value])
     if isinstance(value, bool):
         return int(value)
     return value

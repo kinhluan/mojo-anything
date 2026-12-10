@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from mojo_anything import bridge, manifest
+from mojo_anything import bridge, manifest, toolchain
 
 SOURCE = """
 import sys
@@ -33,6 +33,43 @@ def test_bridge_maps_hints_to_mojo_types(tmp_path: Path) -> None:
     assert "data: Span[UInt8, ImmutAnyOrigin], rate: Float64, n: Int64) -> Float64" in text
     assert bridge.STUB_MARKER in text
     assert warnings, "an unbounded int mapped to i64 must be flagged"
+
+
+def test_bridge_maps_list_of_float(tmp_path: Path) -> None:
+    py = tmp_path / "completion.py"
+    py.write_text(
+        "def completion_times(processing_times: list[float]) -> list[float]:\n    return []\n"
+    )
+    m_path, stub, warnings = bridge.bridge(py, "completion_times")
+    m = manifest.load(m_path)
+    assert m.args == ["list[f64]"] and m.returns == "list[f64]"
+    assert not warnings
+    text = stub.read_text()
+    assert "processing_times: Span[Float64, ImmutAnyOrigin]" in text
+    assert "-> List[Float64]:" in text
+    assert bridge.STUB_MARKER in text
+    assert _format_clean(stub)
+
+
+def test_bridge_wraps_a_long_list_signature(tmp_path: Path) -> None:
+    py = tmp_path / "wide.py"
+    py.write_text(
+        "def wide(\n"
+        "    a: list[float], b: list[float], c: list[float], d: list[float]\n"
+        ") -> list[float]:\n"
+        "    return []\n"
+    )
+    _, stub, _ = bridge.bridge(py, "wide")
+    text = stub.read_text()
+    assert text.count("Span[Float64, ImmutAnyOrigin],") == 4
+    assert _format_clean(stub)
+
+
+def _format_clean(path: Path) -> bool:
+    copy = path.with_name("_fmt_" + path.name)
+    copy.write_text(path.read_text())
+    ran = toolchain.mojo("format", "-q", copy)
+    return ran.returncode == 0 and copy.read_text() == path.read_text()
 
 
 def test_bridge_overrides_and_refusals(tmp_path: Path) -> None:

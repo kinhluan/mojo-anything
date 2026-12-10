@@ -17,6 +17,14 @@ from . import ffi, recorder, toolchain, verifier
 from .manifest import Manifest
 
 
+def _nbytes(value: Any) -> int:
+    if isinstance(value, (bytes, bytearray)):
+        return len(value)
+    if isinstance(value, list):
+        return len(value) * 8  # list[f64], the only list type
+    return 0
+
+
 def _time(fn: Callable[..., Any], inputs: list[list[Any]], repeats: int) -> float:
     """Best-of-N wall time for one pass over all inputs, in seconds."""
     best = float("inf")
@@ -32,7 +40,7 @@ def bench(m: Manifest, repeats: int = 5) -> dict[str, Any]:
     verifier.require_passed(m)  # raises NotVerified: no numbers for an unverified port
     cases = [c for c in recorder.read_cases(m.recorded_cases) if "error" not in c]
     inputs = [[recorder.decode(a) for a in c["args"]] for c in cases]
-    total_bytes = sum(len(a) for args in inputs for a in args if isinstance(a, bytes))
+    total_bytes = sum(_nbytes(a) for args in inputs for a in args)
 
     baseline = _time(recorder.load_reference(m), inputs, repeats)
     rows = {"python": baseline}

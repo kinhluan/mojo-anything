@@ -7,11 +7,13 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 # Types a migration unit may use in its signature, for the MVP.
-# "bytes" reaches the port as a Span[UInt8]; "f64" is compared bit for bit.
+# "bytes" reaches the port as a Span[UInt8]. "list[f64]" is a Span[Float64] in
+# and a List[Float64] out (docs/decisions/0005). "f64" is compared bit for bit.
 INT_TYPES = {"u8", "u16", "u32", "u64", "i8", "i16", "i32", "i64"}
 SCALAR_TYPES = INT_TYPES | {"f64"}
-ARG_TYPES = SCALAR_TYPES | {"bytes"}
-RETURN_TYPES = SCALAR_TYPES
+LIST_F64 = "list[f64]"
+ARG_TYPES = SCALAR_TYPES | {"bytes", LIST_F64}
+RETURN_TYPES = SCALAR_TYPES | {LIST_F64}
 
 # safe: Mojo's bounds and debug assertions on; fast: off. A port that passes
 # only in `fast` reads out of bounds somewhere (docs/decisions/0003).

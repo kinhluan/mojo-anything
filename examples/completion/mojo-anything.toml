@@ -1,0 +1,23 @@
+[migration]
+id = "completion_times"
+source_language = "python"
+target_language = "mojo"
+
+[source]
+file = "completion.py"
+symbol = "completion_times"
+
+[target]
+file = "completion.mojo"
+symbol = "completion_times"
+
+[signature]
+args = ["list[f64]"]
+returns = "list[f64]"
+
+[verification]
+require_zero_mismatches = true
+build_modes = ["safe", "fast"]
+ffi = ["c", "python"]
+cases = 500
+seed = 0

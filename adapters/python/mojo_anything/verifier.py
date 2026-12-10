@@ -66,20 +66,37 @@ def ulp_distance(a: float, b: float) -> int:
     return abs(_ordered(a) - _ordered(b))
 
 
+def _list_within_ulps(expected: Any, actual: Any, max_ulps: int) -> bool:
+    """Element-wise ULP check. A different length is a mismatch at any tolerance."""
+    if not (isinstance(expected, dict) and isinstance(actual, dict)):
+        return False
+    want, got = expected.get("list_f64"), actual.get("list_f64")
+    if not isinstance(want, list) or not isinstance(got, list) or len(want) != len(got):
+        return False
+    return all(
+        results_match({"f64": a}, {"f64": b}, "f64", max_ulps)
+        for a, b in zip(want, got, strict=True)
+    )
+
+
 def results_match(expected: Any, actual: Any, returns: str, max_ulps: int = 0) -> bool:
     """Whether the port's result counts as the reference's.
 
     Results arrive encoded by `recorder.normalize_result`: integers as ints,
-    f64 as {"f64": float.hex()}. With `max_ulps == 0` everything is compared
-    exactly: a float must match bit for bit (NaN matches NaN, -0.0 does not
-    match 0.0). A positive `max_ulps` (manifest `float_max_ulps`) admits finite
-    floats within that many units in the last place; NaN still matches only
-    NaN, and an infinity only itself, never the largest finite double.
+    f64 as {"f64": float.hex()}, list[f64] as {"list_f64": [hex, ...]}.
+    With `max_ulps == 0` everything is compared exactly: a float must match
+    bit for bit (NaN matches NaN, -0.0 does not match 0.0), and a list must
+    match in length and in every element. A positive `max_ulps` (manifest
+    `float_max_ulps`) admits finite floats within that many units in the last
+    place, per element for a list. NaN still matches only NaN, and an infinity
+    only itself, never the largest finite double.
     """
     if expected == actual:
         return True
-    if returns != "f64" or max_ulps == 0:
+    if max_ulps == 0 or returns not in ("f64", "list[f64]"):
         return False
+    if returns == "list[f64]":
+        return _list_within_ulps(expected, actual, max_ulps)
     if not (isinstance(expected, dict) and isinstance(actual, dict) and "f64" in actual):
         return False  # e.g. the port raised: {"raised": ...}
     want, got = recorder.decode(expected), recorder.decode(actual)

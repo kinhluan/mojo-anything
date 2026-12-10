@@ -69,8 +69,10 @@ def main(argv: list[str] | None = None) -> int:
     b.add_argument(
         "--out", help="directory for the manifest and stub (default: next to the Python file)"
     )
-    b.add_argument("--args", help="override argument types, comma-separated, e.g. bytes,u32,f64")
-    b.add_argument("--returns", help="override the return type, e.g. u32 or f64")
+    b.add_argument(
+        "--args", help="override argument types, comma-separated, e.g. bytes,u32,f64,list[f64]"
+    )
+    b.add_argument("--returns", help="override the return type, e.g. u32, f64 or list[f64]")
     b.add_argument("--force", action="store_true", help="overwrite existing files")
 
     for name, help_ in [

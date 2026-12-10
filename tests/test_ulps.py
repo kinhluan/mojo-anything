@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 from conftest import FIXTURES, unit
 
-from mojo_anything import manifest, recorder, verifier
+from mojo_anything import gate, manifest, recorder, verifier
 
 enc = recorder.encode
 INF, NAN, MAX = math.inf, math.nan, 1.7976931348623157e308
@@ -44,6 +44,60 @@ def test_tolerance_admits_near_finite_values_only() -> None:
 def test_tolerance_never_applies_to_integers_or_raised_results() -> None:
     assert not verifier.results_match(7, 8, "u32", 10)
     assert not verifier.results_match(enc(1.0), {"raised": "Error: x"}, "f64", 10)
+
+
+def test_list_of_float_matches_elementwise_and_keeps_length() -> None:
+    """A list result is the whole vector: one element off, or one extra, is a miss."""
+    base = [1.0, 2.0]
+    near = [1.0, math.nextafter(2.0, 3.0)]
+    enc_base = recorder.normalize_result(base, "list[f64]")
+    enc_near = recorder.normalize_result(near, "list[f64]")
+    assert not verifier.results_match(enc_base, enc_near, "list[f64]", 0)
+    assert verifier.results_match(enc_base, enc_near, "list[f64]", 1)
+    longer = recorder.normalize_result([1.0, 2.0, 3.0], "list[f64]")
+    assert not verifier.results_match(enc_base, longer, "list[f64]", 100)
+    neg0 = recorder.normalize_result([-0.0], "list[f64]")
+    pos0 = recorder.normalize_result([0.0], "list[f64]")
+    assert neg0["list_f64"] == ["-0x0.0p+0"]
+    assert not verifier.results_match(neg0, pos0, "list[f64]", 0)
+    assert verifier.results_match(neg0, pos0, "list[f64]", 1)
+    specials = [0.0, -0.0, math.nan, math.inf]
+    encoded = recorder.normalize_result(specials, "list[f64]")
+    assert encoded["list_f64"] == [x.hex() for x in specials]
+    assert recorder.decode(encoded)[1].hex() == "-0x0.0p+0"
+    assert not verifier.results_match(encoded, {"raised": "Error: x"}, "list[f64]", 10)
+
+
+def test_list_edges_include_empty_signed_zero_and_nonfinite() -> None:
+    edges = recorder.edge_values("list[f64]")
+    assert [] in edges
+    assert any(v and v[0].hex() == "-0x0.0p+0" for v in edges)
+    assert any(math.isnan(x) for row in edges for x in row)
+    sample = recorder.random_value("list[f64]", __import__("random").Random(0))
+    assert isinstance(sample, list)
+
+
+def test_pasted_list_element_is_a_hit_when_the_reference_lacks_it(tmp_path: Path) -> None:
+    ref = tmp_path / "completion.py"
+    port = tmp_path / "completion.mojo"
+    ref.write_text(
+        "def completion_times(processing_times: list[float]) -> list[float]:\n    return []\n"
+    )
+    # The witness is 0.1 + 0.2, which the reference never writes as a literal.
+    port.write_text("def completion_times():\n    var pasted = 0.30000000000000004\n")
+    m = manifest.Manifest(
+        path=tmp_path / "mojo-anything.toml",
+        id="completion_times",
+        source_file=ref,
+        source_symbol="completion_times",
+        target_file=port,
+        target_symbol="completion_times",
+        args=["list[f64]"],
+        returns="list[f64]",
+    )
+    witness = 0.1 + 0.2
+    cases = [{"case": 0, "result": {"list_f64": [(0.1).hex(), witness.hex()]}}]
+    assert witness in gate.pasted_answers(m, cases)
 
 
 def test_manifest_rejects_bad_tolerances(tmp_path: Path) -> None:
