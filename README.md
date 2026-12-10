@@ -83,7 +83,8 @@ Python `int` maps to `i64` until you narrow it with `--args` / `--returns`.
 Narrow it: a loop over an `i64` count can run for ever on random inputs.
 `float` maps to `f64`. `bytes` reaches the port as `Span[UInt8, ImmutAnyOrigin]`.
 `list[float]` maps to `list[f64]`: an argument is `Span[Float64, ImmutAnyOrigin]`
-and a returned list is `List[Float64]`
+and a returned list is `List[Float64]`. Return the list with `out^`: `List` is
+not implicitly copyable
 ([ADR 0005](docs/decisions/0005-list-f64.md)).
 
 The port is a plain, typed Mojo function, for example:
@@ -119,14 +120,15 @@ CPython extension module, and verifies the port through both
 | `mojo-test` | `test_<port>.mojo`, if present, fails with assertions on |
 | `recorded-replay` | Any recorded case differs from Python, crashes, or is never answered, in any of the four variants: `c-safe`, `c-fast`, `python-safe`, `python-fast` |
 | `fresh-cases` | Any of 100+ never-recorded inputs differs from Python |
-| `no-pasted-answers` | A recorded result (an integer above 0xFFFF, or a float with 6+ significant digits) appears as a literal in the port but not in the reference |
+| `no-pasted-answers` | A recorded result appears as a literal in the port but not in the reference. Counts an integer above 0xFFFF, a float with 6+ significant digits, or any such element of a recorded list |
 
 `safe` builds with `-D ASSERT=all`; `fast` with `-O3 -D ASSERT=none`. Both use
 `--fp-mode contract=off`, so `a * b + c` is never fused into one rounding
 ([ADR 0004](docs/decisions/0004-floats-bit-for-bit.md)). Floats match bit for
 bit unless the manifest sets `float_max_ulps = N`. That admits finite results
-within N units in the last place. NaN still matches only NaN, and an infinity
-only itself. The tolerance is recorded in the evidence. A port that passes in
+within N units in the last place. A `list[f64]` is compared element by element,
+and a different length is a mismatch at any N. NaN still matches only NaN, and
+an infinity only itself. The tolerance is recorded in the evidence. A port that passes in
 `fast` but traps in `safe` reads out of bounds
 ([ADR 0003](docs/decisions/0003-safe-and-fast-modes.md)).
 
@@ -151,7 +153,7 @@ Every run writes to `.mojo-anything/<id>/` next to the manifest (git-ignored):
 
 | Path | Contents |
 | --- | --- |
-| `behavior/` | Recorded cases, fresh gate cases (JSONL; bytes and floats hex-encoded) |
+| `behavior/` | Recorded cases, fresh gate cases (JSONL; `bytes` as hex, `f64` and each `list[f64]` element as `float.hex()`) |
 | `verification/` | `report.json`, `counterexamples.jsonl`, `gate.json` |
 | `artifacts/<ffi>-<mode>/` | Generated wrapper, built library, build stamp |
 | `benchmarks/` | `report.json` with environment and timings |
@@ -186,7 +188,7 @@ never uses a system-wide `mojo`
 
 Planned roughly in this order:
 
-- NumPy arrays. `list[float]` is supported, as `examples/completion`.
+- NumPy arrays in and out.
 - The agent loop (`go --agent`), and `enable` / `disable` / `@accelerate` to
   switch callers over, as in zig-anything.
 - `no-leaks` through `--sanitize address`.
