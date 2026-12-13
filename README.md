@@ -1,12 +1,12 @@
 # mojo-anything
 
-**Rewrite Python functions in Mojo, and prove they still behave the same.**
+**Port Python functions to Mojo, and prove the rewrite still behaves the same.**
 
-A Python function is the reference. Its Mojo port is accepted only when `gate`
-passes, and `gate` is built to refuse ports that only look right: ports that
-memorised the recorded answers, read out of bounds, wrap integers silently,
-or round floats differently. You or a coding agent write the port. The
-harness decides whether it is done.
+A verification harness for Python-to-Mojo migration. The Python function is
+the reference. Its Mojo port is accepted only when `gate` passes, and `gate`
+refuses ports that only look right: ports that memorised the recorded answers,
+read out of bounds, wrap integers silently, or round floats differently. You
+or a coding agent write the port. The harness decides whether it is done.
 
 > [!NOTE]
 > Early MVP, a sibling of [zig-anything](https://github.com/kinhluan/zig-anything). Pure functions over
@@ -69,7 +69,7 @@ flowchart LR
 Every variant runs in a child process, so a crash or `abort` in the port is
 reported as a failed variant instead of taking the harness down.
 
-## Port a function
+## Port a Python function to Mojo
 
 ```bash
 # 1. Manifest + Mojo stub from the Python type hints (nothing is imported or run)
