@@ -54,7 +54,7 @@ Python, through either FFI. Timings vary between runs.
 ## How it works
 
 ```mermaid
-flowchart LR
+flowchart TD
     A[Python function] -->|bridge| B[Mojo stub + manifest]
     A -->|record| C[(recorded corpus)]
     B -->|you write the port| D[port.mojo]
