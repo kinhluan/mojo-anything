@@ -28,6 +28,8 @@ contributions:
 
 For anything larger (a new type, a new gate check), open an issue first and
 describe the evidence the change will produce.
+[docs/architecture.md](docs/architecture.md) lists the files a new type or a
+new gate check touches.
 
 ## Rules for changes
 

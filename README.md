@@ -179,6 +179,7 @@ never uses a system-wide `mojo`
 | `examples/completion/` | Single-machine completion times over `list[float]`, element by element |
 | `fixtures/` | Broken ports the gate must refuse |
 | `tests/` | Tests of the harness |
+| `docs/architecture.md` | Modules, process boundary, data formats, caching, how to add a type or a check |
 | `docs/decisions/` | Architecture decision records |
 | `AGENTS.md` | Rules for coding agents working here (`CLAUDE.md` points to it) |
 | `CONTRIBUTING.md` | How to set up, test and propose changes |
